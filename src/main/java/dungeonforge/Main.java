@@ -47,7 +47,7 @@ import java.util.List;
  */
 public final class Main {
 
-    public static final String VERSION = "0.12.0";
+    public static final String VERSION = "0.14.0";
 
     private Main() { }
 
@@ -77,12 +77,12 @@ public final class Main {
         System.out.println();
 
         if (report) {
-            System.out.println( DungeonReport.of(GameSession.buildWorldOnly(name)));
+            System.out.println(DungeonReport.of(GameSession.buildWorldOnly(name)));
             return;
         }
 
         GameSession session = GameSession.start(name, new ConsolePrinter());
-        for (String note : session.sourceReport()) { System.out.println(" [sources] " + note); }
+        for (String note : session.sourceReport()) System.out.println(" [sources] " + note);
 
         if (script != null) {
             for (String line : Files.readAllLines(Path.of(script))) {
@@ -95,7 +95,7 @@ public final class Main {
             BufferedReader in = new BufferedReader(
                     new InputStreamReader(System.in, StandardCharsets.UTF_8));
             while (session.isRunning()) {
-                System.out.print(session.prompt());
+                session.prompt();
                 System.out.flush();
                 String line;
                 try { line = in.readLine(); } catch (Exception e) { break; }
@@ -103,20 +103,11 @@ public final class Main {
                 System.out.println();
                 session.runLine(line);
             }
-
         }
+
         System.out.println();
         System.out.println(session.epilogue());
     }
-
-    /**
-     * WEEK 7 -- the capability nobody asked for.
-     *
-     * Because actions are objects, a recorded session is just a list of strings, and replaying
-     * it uses the SAME three lines as interactive play. Attach one of these to a bug report
-     * and the bug reproduces exactly -- which only works because Week 3 made the world seeded.
-     */
-
 
     /** The console view. It prints; nothing else does. */
     private static final class ConsolePrinter implements GameEventListener {
