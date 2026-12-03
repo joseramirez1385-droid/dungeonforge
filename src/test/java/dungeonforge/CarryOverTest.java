@@ -70,7 +70,85 @@ public class CarryOverTest {
         assertTrue(heard.stream().anyMatch(s -> s.contains("DANGER")),
                 "30 of 160 is below a quarter, so the warning must fire");
     }
+    // US-10.4 carry-over
 
+    private static List<GameEvent> record(dungeonforge.session.GameSession session, EventType type) {
+        List<GameEvent> seen = new ArrayList<>();
+        session.getBus().subscribe(event -> {if (event.getType() == type) seen.add(event); });
+        return seen;
+    }
 
+    private static void standAtStairs(dungeonforge.session.GameSession session, int levelIndex) {
+        List<dungeonforge.core.Room> rooms = session.getWorld().getLevels().get(levelIndex).getRooms();
+        dungeonforge.core.Room last = rooms.get(rooms.size() - 1);
+        last.getMonsters().clear();
+        session.getContext().setCurrentRoom(last);
+        session.getContext().syncState();
+    }
+
+    @Test
+    void goingDownAStaircasePublishesLevelEnteredWithTheNewDepthAndTheme() {
+        for (long seed : new long[] {1L, 7L, 20260818L}) {
+            RandomSource.getInstance().reseed(seed);
+            dungeonforge.session.GameSession session = dungeonforge.session.GameSession.start("Tester");
+            List<GameEvent> seen = record(session, EventType.LEVEL_ENTERED);
+            standAtStairs(session, 0);
+            session.runLine("down");
+            assertEquals(1, seen.size(), "Seed " + seed + ": one staircase, one event");
+            assertEquals(2, seen.get(0).getInt("depth"));
+            assertEquals(session.getWorld().getLevels().get(1).getThemeName(), seen.get(0).getString("theme"));
+        }
+    }
+
+    @Test
+    void movingWithinALevelPublishesNoLevelEntered() {
+        dungeonforge.session.GameSession session = dungeonforge.session.GameSession.start("Tester");
+        List<GameEvent> seen = record(session, EventType.LEVEL_ENTERED);
+        String direction = session.getContext().getCurrentRoom().getExits().keySet().iterator().next();
+        session.runLine(direction);
+        assertEquals(0, seen.size(), "A doorway stays on the same level");
+    }
+
+    @Test
+    void reachingLevelThreeUnlocksTheAchievementThatWasUnreachable() {
+        dungeonforge.session.GameSession session = dungeonforge.session.GameSession.start("Tester");
+        standAtStairs(session, 0);
+        session.runLine("down");
+        session.runLine("quests");
+        assertFalse(String.join("\n", session.transcript()).contains("Deep Delver"),
+                "Level 2 is too early for Deep Delver");
+        standAtStairs(session, 1);
+        session.runLine("down");
+        assertTrue(String.join("\n", session.transcript()).contains("Deep Delver"),
+                "Reaching level 3 unlocks Deep Delver");
+    }
+
+    @Test
+    void anItemTooHeavyToTakeStaysWhereItWas() {
+        dungeonforge.session.GameSession session = dungeonforge.session.GameSession.start("Tester");
+        dungeonforge.core.Room room = session.getContext().getCurrentRoom();
+        dungeonforge.items.Armor anvil =
+                new dungeonforge.items.Armor("Test Anvil", 99.0, 5, 1);
+        dungeonforge.items.Chest crate = new dungeonforge.items.Chest("Test Crate");
+        dungeonforge.items.Armor ingot =
+                new dungeonforge.items.Armor("Test Ingot", 99.0, 5, 1);
+        crate.add(ingot);
+        room.addItem(anvil);
+        room.addItem(crate);
+        session.runLine("take test anvil");
+        assertNull(session.getPlayer().findItem("test anvil"));
+        assertTrue(room.getFloorItems().contains(anvil), "The anvil should stay on the floor");
+        session.runLine("take test ingot");
+        assertNull(session.getPlayer().findItem("test ingot"));
+        assertTrue(crate.getContents().contains(ingot), "The ingot should stay in the chest");
+    }
+
+    @Test
+    void gameWorldNoLongerCarriesTheDeadCopyOfPopulatorFor() {
+        for (java.lang.reflect.Method method : dungeonforge.core.GameWorld.class.getDeclaredMethods()) {
+            assertNotEquals("populatorFor", method.getName(),
+                    "LevelGenerator owns the populator choice");
+        }
+    }
 }
 
