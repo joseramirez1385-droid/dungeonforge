@@ -53,10 +53,12 @@ the wrong order.
 **0.5** After US-10.4, run everything again and write the results. Which number did not move,
 and why is that acceptable this sprint?
 
-> `LEVEL_ENTERED` now has 1 publisher and 2 consumers. The walkthrough prints `Deep Delver` once. `populatorFor(` now 
-> appears 0 times in `GameWorld.java`. The heavy-item check prints `floor 1 -> 1 carried false`, so the anvil stays on
-> the floor.`DELVE_SURVIVED` still has 0 publishers and 2 consumers. That is acceptable this sprint because the game
-> needs a win condition before it can publish that event, and the win condition is planned for Week 16.
+> 1, 2, 0, 2, 0, 2, floor 1 -> 1   carried false
+> After US-10.4, `LEVEL_ENTERED` has 1 publisher and 2 consumers. `DELVE_SURVIVED` still has 0 publishers and 2 
+> consumers because the win condition is planned for a later week. `populatorFor(` has 0 matches in `GameWorld.java`. 
+> The heavy-item check printed `floor 1 -> 1 carried false`, so the anvil stayed on the floor.
+
+My walkthrough printed 0 lines containing `Deep Delver` because it ended on Level 2. The `reachingLevelThreeUnlocksTheAchievementThatWasUnreachable` test passed, confirming that Deep Delver unlocks when the player reaches Level 3.
 
 ---
 

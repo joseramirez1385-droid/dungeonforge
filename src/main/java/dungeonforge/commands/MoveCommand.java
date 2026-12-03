@@ -24,12 +24,14 @@ public class MoveCommand extends AbstractCommand {
             return false;
         }
         DungeonLevel from = ctx.getWorld().levelContaining(room());
-        ctx.setCurrentRoom(next);
         DungeonLevel to = ctx.getWorld().levelContaining(next);
+        ctx.setCurrentRoom(next);
+
         if (from.getDepth() != to.getDepth()) {
-            bus().publish(GameEvent.of(
-                    EventType.LEVEL_ENTERED, "depth", to.getDepth(), "theme", to.getThemeName()));
+            bus().publish(GameEvent.of(EventType.LEVEL_ENTERED,
+                    "depth", to.getDepth(), "theme", to.getThemeName()));
         }
+
         Combat.restAfterRoom(player());
         bus().publish(GameEvent.message("You go " + direction + "."));
         return true;
