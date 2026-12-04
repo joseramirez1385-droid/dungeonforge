@@ -77,17 +77,25 @@ grep -c 'You die in the dark' /tmp/before-11.1.txt
 
 **1.1** Write the six numbers.
 
-> ✍️ _your answer_
+> On my US-10.4 project, the six baseline counts were `3, 3, 1, 8, 37, 0`. I ran the same walkthrough against a clean 
+> copy of the Week 14 starter and reproduced the instructor’s walkthrough counts: `30, 247, 2`.
 
 **1.2** Open `Combat.monsterActs`. A melee blow and a ranged blow are computed in two different
 `case` arms. List every rule about damage you can find in `Combat`, and say which arm applies it.
 
-> ✍️ _your answer_
+> 1. The monster’s state multiplier is applied in `damageFrom()`. Both melee and ranged attacks use it.
+2. `damageFrom()` rounds the result and uses `Math.max(1, ...)` to set a minimum of 1 damage. Both attack cases use this result.
+3. The ranged attack case multiplies the result by `0.8` and rounds it again. This only applies to ranged attacks.
+4. The ranged attack case uses `Math.max(1, ...)` a second time to keep the final ranged damage at 1 or higher.
+
+The four rules are spread across two switch cases and one helper method. Their order comes from how the calculations are nested.
 
 **1.3** If you had to add "defense reduces damage" today, how many places in `Combat` would you
 edit?
 
-> ✍️ _your answer_
+> ✍️ I would edit two places to subtract defense after each attack’s damage modifiers: the melee case and the ranged 
+> case. I could edit just `damageFrom()`, but then ranged attacks would apply the `0.8` multiplier after subtracting
+> defense. Where I put the calculation determines the order.
 
 ---
 
