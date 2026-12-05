@@ -10,6 +10,7 @@ public class DamagePipeline {
         return new DamagePipeline()
                 .then(new StateMultiplierStep())
                 .then(new RangedPenaltyStep())
+                .then(new DefenseStep())
                 .then(new MinimumDamageStep());
     }
 
