@@ -23,6 +23,8 @@ public class DropCommand extends AbstractCommand {
             return false;
         }
         player().removeItem(item);
+        if (item == player().getEquippedWeapon()) player().equip(null);
+        if (item == player().getWornArmor()) player().wear(null);
         room().getFloorItems().add(item);
         bus().publish(GameEvent.message("You drop " + item.getName() + "."));
         return true;

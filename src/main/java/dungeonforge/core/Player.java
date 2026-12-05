@@ -1,6 +1,7 @@
 package dungeonforge.core;
 
 import dungeonforge.config.GameConfig;
+import dungeonforge.items.Armor;
 import dungeonforge.items.Item;
 import dungeonforge.items.Weapon;
 
@@ -46,7 +47,7 @@ public class Player extends Entity {
      * worth re-reading your own answer now that you can see the invoice.
      */
     private Weapon equippedWeapon;
-
+    private Armor wornArmor;
     public Weapon getEquippedWeapon() { return equippedWeapon; }
 
     /** Returns whatever was in the hand before, so the caller can put it away. */
@@ -70,6 +71,20 @@ public class Player extends Entity {
     public int getAttackPower() {
         return attackPower + (equippedWeapon == null ? 0 : equippedWeapon.getDamage());
     }
+
+    public Armor getWornArmor() { return wornArmor; }
+
+    public Armor wear(Armor armor) {
+        Armor previous = wornArmor;
+        wornArmor = armor;
+        return previous;
+    }
+
+    @Override
+    public int getDefense() {
+        return super.getDefense() + (wornArmor == null ? 0 : wornArmor.getDefense());
+    }
+
 
     /** Hit points the equipped weapon gives back on a landed blow. Zero for bare hands. */
     public int lifesteal() {
@@ -119,9 +134,10 @@ public class Player extends Entity {
         // a real bug waiting to happen: the override above would never reach this line, and
         // `status` would keep reporting your unarmed damage forever. Call your own accessors.
         return name + "  HP " + hp + "/" + maxHp
-                + "  ATK " + getAttackPower() + "  DEF " + defense
+                + "  ATK " + getAttackPower() + "  DEF " + getDefense()
                 + "  Gold " + gold + "  XP " + xp
                 + "  Carry " + String.format("%.1f", carriedWeight()) + "/" +  carryCapacity() + "kg"
-                + (equippedWeapon == null ? "  (unarmed)" : "  wielding " + equippedWeapon.describe());
+                + (equippedWeapon == null ? "  (unarmed)" : "  wielding " + equippedWeapon.describe())
+                + (wornArmor == null ? "" : " wearing " + wornArmor.getName());
     }
 }

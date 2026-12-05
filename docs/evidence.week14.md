@@ -110,16 +110,19 @@ grep 'DEF' /tmp/before-11.1.txt | tail -1
 
 **2.1** Write the three numbers and paste the status line.
 
-> ✍️ _your answer_
+> 0, 0, 1
+Delver  HP 63/80  ATK 15  DEF 3  Gold 238  XP 119  Carry 6.7/60.0kg  wielding Notched Shortsword [dmg 5] (2.5kg, 25g)
 
 **2.2** The status line says `DEF 3`. What has that 3 done for the player in eleven weeks?
 Answer with a number from 2.1.
 
-> ✍️ _your answer_
+> `DEF 3` did nothing to reduce damage. The first count was `0`, meaning no code called `getDefense()`. The defense 
+> value was loaded from `config.json`, stored in `Entity`, and displayed on the status line.
 
 **2.3** Every theme kit creates an `Armor`. What can a player do with one?
 
-> ✍️ _your answer_
+> The player could carry armor and see its gold value. The `equip` command rejected it because it only handled weapons.
+> My walkthrough printed `cannot equip` once.
 
 ---
 
@@ -131,11 +134,12 @@ printf 'equip sword\ndrop sword\nstatus\nquit\n' | java -cp target/classes dunge
 
 **3.1** Write the number. What should it be?
 
-> ✍️ _your answer_
+> 2, it should be 0: the sword is on the floor.
 
 **3.2** Which command forgot something, and what?
 
-> ✍️ _your answer_
+> `DropCommand` forgot to unequip the weapon when it removed it from the player's inventory. `Player.equippedWeapon` 
+> still pointed to the sword on the floor, so the game continued to show the player wielding it.
 
 ---
 
@@ -156,17 +160,20 @@ US-10.4 adds three `== Level` lines, and those are not this story's doing.)
 
 **4.1** Write the seven numbers.
 
-> ✍️ _your answer_
+> 2, 0, 0, 0, 6, 196
 
 **4.2** `diff` printed 0 lines over a 419-line transcript with 30 blows in it. What does that
 prove, and what does it not prove?
 
-> ✍️ _your answer_
+> The diff printed 0 lines, so my before and after walkthroughs matched exactly. That shows the pipeline preserved the 
+> results for the 8 blows in my run. Other combinations of attack power, monster state, and attack type are checked
+> separately by the 240-case pipeline test.
 
 **4.3** Six new files and `Combat` got one line shorter. Was that a good trade *so far*?
 Be honest; §5 will change your answer.
 
-> ✍️ _your answer_
+> For Part A alone, six new files are a lot for a refactor that produces the same result. The payoff comes in Part B, 
+> where I can add defense as a new step and register it in the pipeline without editing Combat.
 
 ---
 
@@ -194,32 +201,46 @@ printf 'equip sword\ndrop sword\nstatus\nquit\n' | java -cp target/classes dunge
 
 **5.1** How many tests failed the moment defense started working? Name them.
 
-> ✍️ _your answer_
+> 1: theStandardPipelineListsItsRulesInOrder.
 
 **5.2** Every monster blow in the game just got 3 points weaker and 195 of 196 tests did not
 notice. Is that good news or bad news?
 
-> ✍️ _your answer_
+>  Both. The isolated tests still passed because they built their own three-step pipeline to check the original rules. 
+> The gap was that the old suite did not check how much damage the player took in a normal fight using the standard
+> pipeline.
 
 **5.3** Write the eight numbers from the second block and paste the status line.
 
-> ✍️ _your answer_
+>
+> 0,
+1,
+8,
+9,
+0,
+0,
+Delver  HP 77/80  ATK 15  DEF 6  Gold 238  XP 119  Carry 6.7/60.0kg  wielding Notched Shortsword [dmg 5] (2.5kg, 25g) 
+> wearing Grave Shroud,
+0
 
 **5.4** Same 113 commands. Before: 30 blows, 247 damage, dead in the boss room. After: 33 blows,
 59 damage, alive. Why are there *more* blows?
 
-> ✍️ _your answer_
+> the player died partway through the boss fight before defense was added. With defense and armor reducing each hit,
+> the player survived long enough for three more blows to land, even though the total damage went down.
 
 **5.5** `git diff --stat` on `Combat.java` printed nothing. Finish this sentence with numbers:
 "Adding the defense rule cost ___ new class(es) and ___ changed line(s) in the pipeline, and ___
 line(s) in `Combat`."
 
-> ✍️ _your answer_
+>Adding the defense rule cost 1 new class, 1 added line in `DamagePipeline.standard()`, and 0 changed lines in 
+> `Combat.java`.
 
 **5.6** 33 blows cost 59 points, under 2 a blow, with `DEF 12`. Which step is doing most of the
 work now, and is that a pattern problem or a numbers problem?
 
-> ✍️ _your answer_
+> `MinimumDamageStep` is doing most of the work in the professor’s run. Defense reduces many hits below 1, and the 
+> minimum step brings them back up to 1. That is a gameplay balance issue with the attack and defense values.
 
 ---
 
@@ -234,16 +255,23 @@ jshell --class-path target/classes scripts/worldcount.jsh 2>/dev/null
 
 **6.1** Write the two counts and the `worldcount` line.
 
-> ✍️ _your answer_
+> 5,
+3,
+loot 35  monsters 26  boss-room getChests 1
 
 **6.2** Five call sites read a chest's contents. Name the files they are in.
 
-> ✍️ _your answer_
+> The five calls are in three files. `CompositeIterator.java` calls `children()` once to walk through items. 
+> `TurnSnapshot.java` calls `getContents()` three times: once to save the contents and twice to restore them. 
+> `CommandParser.java` calls `children()` once to show chest contents when the player uses `look`.
 
 **6.3** Prediction, before you code: three places ask `instanceof Chest`. A `LockedChest` will
 *not* be a `Chest`. What will each of those three places do when it meets one?
 
-> ✍️ _your answer_
+> 1. `Room.java` leaves it out of `getChests()` because the proxy implements `Item` and does not extend `Chest`.
+>2. `TurnSnapshot.java` skips it when saving chest contents, so the existing undo logic cannot restore its lock state or contents.
+>3. `CommandParser.java` treats it as an ordinary floor item in `look`. The separate chest display misses it 
+because `getChests()` leaves it out.
 
 ---
 

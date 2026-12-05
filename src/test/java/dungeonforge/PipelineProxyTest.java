@@ -17,6 +17,10 @@ import dungeonforge.damage.StateMultiplierStep;
 import dungeonforge.events.EventBus;
 import dungeonforge.events.EventType;
 import dungeonforge.events.GameEvent;
+import dungeonforge.items.Armor;
+import dungeonforge.items.BasicWeapon;
+import dungeonforge.items.Potion;
+import dungeonforge.session.GameSession;
 import dungeonforge.states.EnragedState;
 import dungeonforge.states.FleeingState;
 import dungeonforge.states.HuntingState;
@@ -106,7 +110,7 @@ public class PipelineProxyTest {
 
     @Test
     void theStandardPipelineListsItsRulesInOrder() {
-        assertEquals(List.of("StateMultiplierStep", "RangedPenaltyStep", "MinimumDamageStep"),
+        assertEquals(List.of("StateMultiplierStep", "RangedPenaltyStep", "DefenseStep", "MinimumDamageStep"),
                 DamagePipeline.standard().stepNames());
     }
 
@@ -170,5 +174,113 @@ public class PipelineProxyTest {
         assertEquals(0, countOf(combat, "0.8"), "the ranged factor lives in RangedPenaltyStep");
         assertEquals(0, countOf(combat, "damageMultiplier"), "the state multiplier lives in a step");
         assertEquals(1, countOf(combat, "player.takeDamage("), "one place hurts the player, not two");
+    }
+
+    // ===================== US-11.2 : defense and armor finally count =====================
+
+    private static Armor plate(int defense) {
+        return new Armor("Test Plate", 6.0, 60, defense);
+    }
+
+    @Test
+    void defenseComesOffAfterTheMultipliersAndBeforeTheFloor() {
+        int def = player.getDefense();
+        assertTrue(def > 0, "config.json gives the player a defense; this test needs it to be real");
+        Hit hit = new Hit(monster(10, new EnragedState()), player, Action.Type.ATTACK);
+        assertArrayEquals(new int[] {10, 15, 15, 15 - def, 15 - def}, DamagePipeline.standard().trace(hit));
+    }
+
+    @Test
+    void aBlowSmallerThanTheDefenseStillCostsOne() {
+        player.wear(plate(50));
+        for (int attack = 1; attack <= 40; attack++) {
+            Hit hit = new Hit(monster(attack, new HuntingState()), player, Action.Type.ATTACK);
+            assertEquals(1, DamagePipeline.standard().resolve(hit), "attack " + attack);
+        }
+    }
+
+    @Test
+    void wornArmorAddsToDefenseAndComesOffAgain() {
+        int bare = player.getDefense();
+        assertNull(player.wear(plate(4)), "nothing was worn before");
+        assertEquals(bare + 4, player.getDefense());
+
+        Armor second = plate(7);
+        assertEquals(4, player.wear(second).getDefense(), "wear() hands back what it replaced");
+        assertEquals(bare + 7, player.getDefense(), "armor replaces armor; it does not stack");
+        assertTrue(player.describe().contains("DEF " + (bare + 7)),
+                "the status line reports the total, not the base");
+        assertSame(second, player.wear(null));
+        assertEquals(bare, player.getDefense());
+    }
+
+    @Test
+    void armorTakesExactlyItsDefenseOffEveryBlowThatClearsTheFloor() {
+        Player armored = new Player("Armored");
+        armored.wear(plate(4));
+        DamagePipeline rules = DamagePipeline.standard();
+        int strictlyLess = 0;
+
+        for (int attack = 1; attack <= 40; attack++) {
+            Monster m = monster(attack, new HuntingState());
+            int bare = rules.resolve(new Hit(m, player, Action.Type.ATTACK));
+            int worn = rules.resolve(new Hit(m, armored, Action.Type.ATTACK));
+            assertEquals(Math.max(1, attack - player.getDefense() - 4), worn, "attack " + attack);
+            assertTrue(worn <= bare);
+            if (worn < bare) { strictlyLess++; }
+        }
+        assertTrue(strictlyLess >= 30, "armor has to matter for most blows, not for one");
+    }
+
+    @Test
+    void equipPutsArmorOnAndUndoTakesItOffAgain() {
+        GameSession s = GameSession.start("Tester");
+        Armor a = plate(4);
+        s.getPlayer().addItem(a);
+        int bare = s.getPlayer().getDefense();
+        s.runLine("equip test plate");
+        assertSame(a, s.getPlayer().getWornArmor());
+        assertEquals(bare + 4, s.getPlayer().getDefense());
+        assertTrue(s.getPlayer().getInventory().contains(a), "worn armor is still carried, like a weapon");
+        s.runLine("undo");
+        assertNull(s.getPlayer().getWornArmor(), "undo has to know about armor or it is not undo");
+        assertEquals(bare, s.getPlayer().getDefense());
+    }
+
+    @Test
+    void equipStillRefusesWhatIsNeitherWeaponNorArmor() {
+        GameSession s = GameSession.start("Tester");
+        s.getPlayer().addItem(new Potion("Odd Tonic", 0.3, 5, 5));
+        s.runLine("equip odd tonic");
+        assertNull(s.getPlayer().getWornArmor());
+        assertNull(s.getPlayer().getEquippedWeapon());
+    }
+
+    @Test
+    void whatYouDropYouNoLongerWieldOrWear() {
+        GameSession s = GameSession.start("Tester");
+        Armor a = plate(4);
+        BasicWeapon w = new BasicWeapon("Test Blade", 2.0, 10, 6);
+        s.getPlayer().addItem(a);
+        s.getPlayer().addItem(w);
+        s.runLine("equip test plate");
+        s.runLine("equip test blade");
+        int armed = s.getPlayer().getAttackPower();
+        s.runLine("drop test blade");
+        assertNull(s.getPlayer().getEquippedWeapon(), "Week 13 let you drop a sword and keep swinging it");
+        assertEquals(armed - 6, s.getPlayer().getAttackPower());
+        s.runLine("drop test plate");
+        assertNull(s.getPlayer().getWornArmor());
+        s.runLine("undo");
+        assertSame(a, s.getPlayer().getWornArmor(), "and undoing the drop puts it back on");
+    }
+
+    @Test
+    void combatDidNotChangeToLearnAboutDefense() throws Exception {
+        String combat = source("core/Combat.java");
+        assertEquals(0, countOf(combat, "getDefense"), "the rule went into a step, not into Combat");
+        assertEquals(0, countOf(combat, "Armor"));
+        assertEquals(1, countOf(source("damage/DamagePipeline.java"), "new DefenseStep()"),
+                "one line registers the rule, in the one place that lists the rules");
     }
 }
