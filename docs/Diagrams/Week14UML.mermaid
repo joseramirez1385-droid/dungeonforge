@@ -1,0 +1,1161 @@
+classDiagram
+    direction TB
+    namespace Singleton {
+        class GameConfig {
+            -GameConfig instance$
+            -Map~String / Object~ settings
+            -GameConfig()
+            +getInstance() GameConfig$
+            -loadDefaults() void
+            -loadFromClasspath(String resourceName) void
+            +readResource(String resourceName) String$
+            +getInt(String key) int
+            +getDouble(String key) double
+            +getSeed() long
+            +resetForTests() void$
+        }
+        class RandomSource {
+            -RandomSource instance$
+            -Random rng
+            -long seed
+            -RandomSource()
+            +getInstance() RandomSource$
+            +nextInt(int bound) int
+            +between(int lo, int hi) int
+            +nextDouble() double
+            +pick(List~T~ options) ~T~ T
+            +pick(T[] options) ~T~ T
+            +getSeed() long
+            +reseed(long newSeed) void
+            +resetForTests() void$
+        }
+    }
+    namespace Strategy {
+        class Action {
+            -Type type
+            -Entity target
+            -String flavor
+            +Action(Type type, Entity target, String flavor)
+            +wait(String flavor) Action$
+            +getType() Type
+            +getTarget() Entity
+            +getFlavor() String
+        }
+        class AggressiveStrategy {
+            +chooseAction(Monster self, Player target, Room room) Action
+            +name() String
+        }
+        class CombatStrategy {
+            <<interface>>
+            +chooseAction(Monster self, Player target, Room room) Action
+            +name() String
+        }
+        class HealerStrategy {
+            +chooseAction(Monster self, Player target, Room room) Action
+            +name() String
+        }
+        class RangedStrategy {
+            +chooseAction(Monster self, Player target, Room room) Action
+            +name() String
+        }
+        class RedCoatStrategy {
+            -double threshold
+            +chooseAction(Monster self, Player target, Room room) Action
+            +name() String
+        }
+        class SkittishStrategy {
+            +chooseAction(Monster self, Player target, Room room) Action
+            +name() String
+        }
+        class Action_Type["Action.Type"] {
+            <<enum>>
+            ATTACK
+            RANGED_ATTACK
+            FLEE
+            HEAL_ALLY
+            WAIT
+        }
+    }
+    namespace CommandPattern {
+        class AbstractCommand {
+            <<abstract>>
+            #GameContext ctx
+            #String args
+            -TurnSnapshot before
+            -boolean actuallyRan
+            #AbstractCommand(GameContext ctx, String args)
+            #player() Player
+            #room() Room
+            #bus() EventBus
+            +execute() void
+            #doExecute() boolean
+            +undo() void
+            +isUndoable() boolean
+            +didRun() boolean
+        }
+        class AttackCommand {
+            +AttackCommand(GameContext ctx, String targetName)
+            #doExecute() boolean
+            -findTarget() Monster
+            +getDescription() String
+        }
+        class Command {
+            <<interface>>
+            +execute() void
+            +undo() void
+            +getDescription() String
+            +isUndoable() boolean
+            +endsTurn() boolean
+        }
+        class CommandFactory {
+            <<interface>>
+            +create(GameContext ctx, String args) Command
+        }
+        class CommandHistory {
+            -Deque~Command~ undoStack
+            -List~String~ replayLog
+            -int maxDepth
+            +CommandHistory()
+            +push(Command command) void
+            +undoLast() boolean
+            +depth() int
+            +replayLog() List~String~
+            +clear() void
+        }
+        class CommandParser {
+            -Map~String / CommandFactory~ registry
+            -Map~String / String~ aliases
+            -QuestTracker quests
+            -AchievementSystem achievements
+            +CommandParser(QuestTracker quests, AchievementSystem achievements)
+            +register(String verb, CommandFactory factory) void
+            +alias(String shortForm, String verb) void
+            +verbs() List~String~
+            +parse(String input, GameContext ctx) Command
+            -registerDefaults() void
+            -makeLootMacro(GameContext ctx) Command$
+            -describeRoom(GameContext ctx) String$
+        }
+        class DisenchantCommand {
+            +DisenchantCommand(GameContext ctx, String args)
+            #doExecute() boolean
+            +getDescription() String
+        }
+        class DropCommand {
+            +DropCommand(GameContext ctx, String itemName)
+            #doExecute() boolean
+            +getDescription() String
+        }
+        class EnchantCommand {
+            -Weapon before
+            -Weapon after
+            -boolean wasEquipped
+            +EnchantCommand(GameContext ctx, String args)
+            #doExecute() boolean
+            +getDescription() String
+        }
+        class EquipCommand {
+            +EquipCommand(GameContext ctx, String args)
+            #doExecute() boolean
+            +getDescription() String
+        }
+        class GameContext {
+            -GameWorld world
+            -Player player
+            -EventBus bus
+            -Combat combat
+            -CommandHistory history
+            -Room currentRoom
+            -boolean running
+            -GameState state
+            +GameContext(GameWorld world, Player player, EventBus bus, Combat combat, CommandHistory history)
+            +transitionTo(GameState next) void
+            +syncState() void
+            +allowedVerbs() List~String~
+            +getWorld() GameWorld
+            +getPlayer() Player
+            +getBus() EventBus
+            +getCombat() Combat
+            +getHistory() CommandHistory
+            +getCurrentRoom() Room
+            +setCurrentRoom(Room r) void
+            +isRunning() boolean
+            +stop() void
+            +getState() GameState
+            +openPack() void
+            +closePack() void
+            +runMonsterTurns() void
+        }
+        class MacroCommand {
+            -List~Command~ children
+            -String description
+            +MacroCommand(String description, List~Command~ children)
+            +execute() void
+            +undo() void
+            +getDescription() String
+            +endsTurn() boolean
+            +size() int
+        }
+        class MoveCommand {
+            -String direction
+            +MoveCommand(GameContext ctx, String direction)
+            #doExecute() boolean
+            +getDescription() String
+        }
+        class NoCommand {
+            -EventBus bus
+            -String reason
+            +NoCommand(EventBus bus, String reason)
+            +execute() void
+            +undo() void
+            +getDescription() String
+            +isUndoable() boolean
+            +endsTurn() boolean
+        }
+        class SimpleCommand {
+            -String description
+            -Body body
+            +SimpleCommand(String description, Body body)
+            +execute() void
+            +undo() void
+            +getDescription() String
+            +isUndoable() boolean
+            +endsTurn() boolean
+        }
+        class TakeCommand {
+            +TakeCommand(GameContext ctx, String itemName)
+            #doExecute() boolean
+            -matches(Item i) boolean
+            +getDescription() String
+        }
+        class TurnSnapshot {
+            -Player player
+            -Room room
+            -int hp / gold / xp
+            -List~Item~ inventory
+            -List~Monster~ monsters
+            -List~Item~ floorItems
+            -Map~Chest / List~Item~~ chestContents
+            -Weapon equipped
+            -Armor worn
+            -List~Runnable~ lockMementos
+            -Map~Monster / Integer~ monsterHp
+            -Map~Monster / CombatStrategy~ monsterStrategies
+            -Map~Monster / MonsterState~ monsterStates
+            -TurnSnapshot(Player player, Room room)
+            +capture(Player player, Room room) TurnSnapshot$
+            +restore() void
+            +getRoom() Room
+        }
+        class UnlockCommand {
+            +UnlockCommand(GameContext ctx, String args)
+            #doExecute() boolean
+            -matches(Item i) boolean
+            +getDescription() String
+        }
+        class UseItemCommand {
+            -boolean rewound
+            +UseItemCommand(GameContext ctx, String itemName)
+            +endsTurn() boolean
+            #doExecute() boolean
+            +getDescription() String
+        }
+        class SimpleCommand_Body["SimpleCommand.Body"] {
+            <<interface>>
+            +run() void
+        }
+    }
+    namespace State {
+        class CombatState {
+            -List~String~ VERBS$
+            +onEnter(GameContext ctx) void
+            +onExit(GameContext ctx) void
+            +availableCommands() List~String~
+            +name() String
+        }
+        class DeadState {
+            +canAct() boolean
+            +next(Monster self, Player player) MonsterState
+            +label() String
+        }
+        class EnragedState {
+            +double DAMAGE_BONUS$
+            +onEnter(Monster self) void
+            +canAct() boolean
+            +damageMultiplier() double
+            +next(Monster self, Player player) MonsterState
+            +label() String
+        }
+        class ExploringState {
+            -List~String~ VERBS$
+            +availableCommands() List~String~
+            +name() String
+        }
+        class FleeingState {
+            +double DAMAGE_DEFICIT$
+            +onEnter(Monster self) void
+            +canAct() boolean
+            +damageMultiplier() double
+            +next(Monster self, Player player) MonsterState
+            +label() String
+        }
+        class GameOverState {
+            -List~String~ VERBS$
+            +onEnter(GameContext ctx) void
+            +availableCommands() List~String~
+            +name() String
+            +isTerminal() boolean
+        }
+        class GameState {
+            <<interface>>
+            +onEnter(GameContext ctx) void
+            +onExit(GameContext ctx) void
+            +availableCommands() List~String~
+            +name() String
+            +isTerminal() boolean
+        }
+        class HuntingState {
+            +canAct() boolean
+            +next(Monster self, Player player) MonsterState
+            +label() String
+        }
+        class IdleState {
+            +canAct() boolean
+            +next(Monster self, Player player) MonsterState
+            +label() String
+        }
+        class InventoryState {
+            -List~String~ VERBS$
+            +onEnter(GameContext ctx) void
+            +availableCommands() List~String~
+            +name() String
+        }
+        class MonsterState {
+            <<interface>>
+            +onEnter(Monster self) void
+            +canAct() boolean
+            +damageMultiplier() double
+            +next(Monster self, Player player) MonsterState
+            +label() String
+        }
+    }
+    namespace Observer {
+        class AchievementSystem {
+            -Set~String~ unlocked
+            -EventBus bus
+            -int kills
+            -int fled
+            -int deepestLevel
+            +AchievementSystem(EventBus bus)
+            +onEvent(GameEvent event) void
+            -unlock(String name, String description) void
+            +getUnlocked() Set~String~
+        }
+        class CombatLog {
+            -Deque~String~ lines
+            -int maxLines
+            +CombatLog(int maxLines)
+            +onEvent(GameEvent event) void
+            -format(GameEvent e) String
+            +getLines() List~String~
+            +clear() void
+            +size() int
+        }
+        class DamageMeter {
+            -EventBus bus
+            -Player player
+            -double fraction
+            -boolean haveWarned
+            +DamageMeter(EventBus bus, Player player, double threshold)
+            +onEvent(GameEvent event) void
+        }
+        class DangerMeter {
+            -EventBus bus
+            -Player player
+            -int damageThreshold
+            +DangerMeter(EventBus bus, Player player, int damageThreshold)
+            +onEvent(GameEvent event) void
+        }
+        class EventBus {
+            -List~GameEventListener~ listeners
+            +subscribe(GameEventListener listener) void
+            +unsubscribe(GameEventListener listener) void
+            +publish(GameEvent event) void
+            +message(String text) void
+            +listenerCount() int
+        }
+        class EventType {
+            <<enum>>
+            DAMAGE_DEALT
+            DAMAGE_TAKEN
+            MONSTER_DIED
+            MONSTER_FLED
+            MONSTER_HEALED
+            PLAYER_HEALED
+            MONSTER_STATE_CHANGED
+            STRATEGY_CHANGED
+            XP_GAINED
+            GOLD_GAINED
+            LEVEL_ENTERED
+            ROOM_CLEARED
+            PLAYER_DIED
+            DELVE_SURVIVED
+            MESSAGE
+        }
+        class GameEvent {
+            -EventType type
+            -Map~String / Object~ payload
+            -GameEvent(EventType type)
+            +of(EventType type, Object... keyValuePairs) GameEvent$
+            +message(String text) GameEvent$
+            +getType() EventType
+            +get(String key) Object
+            +getString(String key) String
+            +getInt(String key) int
+            +toString() String
+        }
+        class GameEventListener {
+            <<interface>>
+            +onEvent(GameEvent event) void
+        }
+        class Quest {
+            -String id
+            -String description
+            -EventType trigger
+            -int required
+            -int progress
+            +Quest(String id, String description, EventType trigger, int required)
+            +getId() String
+            +getDescription() String
+            +getTrigger() EventType
+            +getRequired() int
+            +getProgress() int
+            +isComplete() boolean
+            +advance() boolean
+            +toString() String
+        }
+        class QuestTracker {
+            -List~Quest~ quests
+            -EventBus bus
+            +QuestTracker(EventBus bus)
+            +onEvent(GameEvent event) void
+            +getQuests() List~Quest~
+            +completedCount() int
+        }
+    }
+    namespace Factory {
+        class BossRoomPopulator {
+            +BossRoomPopulator(ThemeKit theme)
+            +String HOARD_LOCK$
+            +kind() String
+            #present(Chest chest, int depth) Item
+            #createEncounter(int depth) List~Monster~
+            #createChest(int depth) Chest
+        }
+        class CryptThemeKit {
+            -MonsterFactory factory
+            -String[] FLAVORS$
+            +CryptThemeKit(MonsterFactory factory)
+            +themeName() String
+            +createMonster(int depth) Monster
+            +createBoss(int depth) Monster
+            +createLoot(int depth) Item
+            +createRoomFlavor() String
+        }
+        class ForgeThemeKit {
+            -MonsterFactory factory
+            -String[] FLAVORS$
+            +ForgeThemeKit(MonsterFactory factory)
+            +themeName() String
+            +createMonster(int depth) Monster
+            +createBoss(int depth) Monster
+            +createLoot(int depth) Item
+            +createRoomFlavor() String
+        }
+        class FrostThemeKit {
+            -MonsterFactory factory
+            -String[] FLAVORS$
+            +FrostThemeKit(MonsterFactory factory)
+            +themeName() String
+            +createMonster(int depth) Monster
+            +createBoss(int depth) Monster
+            +createLoot(int depth) Item
+            +createRoomFlavor() String
+        }
+        class MonsterDef {
+            +String id
+            +String name
+            +int hp
+            +int attack
+            +int xp
+            +String theme
+            +boolean boss
+            +String strategy
+            +MonsterDef(String id, String name, int hp, int attack, int xp, String theme)
+            +MonsterDef(String id, String name, int hp, int attack, int xp, String theme, boolean boss, String strategy)
+            +toString() String
+        }
+        class MonsterFactory {
+            -Map~String / MonsterDef~ blueprints
+            +MonsterFactory()
+            -loadFrom(String resourceName) void
+            +register(MonsterDef def) void
+            +create(String id, int depth) Monster
+            +idsForTheme(String theme) List~String~
+            +bossIdForTheme(String theme) String
+            +has(String id) boolean
+            +blueprintCount() int
+            +strategyFor(String name) CombatStrategy$
+            -str(Object o, String fallback) String$
+            -num(Object o, int fallback) int$
+        }
+        class MonsterSource {
+            <<interface>>
+            +definitions() List~MonsterDef~
+            +sourceName() String
+        }
+        class RoomPopulator {
+            <<abstract>>
+            #ThemeKit theme
+            #RoomPopulator(ThemeKit theme)
+            +populate(Room room, int depth) void
+            #createEncounter(int depth) List~Monster~
+            #createChest(int depth) Chest
+            #present(Chest chest, int depth) Item
+            +kind() String
+        }
+        class StandardRoomPopulator {
+            +StandardRoomPopulator(ThemeKit theme)
+            +kind() String
+            #createEncounter(int depth) List~Monster~
+        }
+        class ThemeKit {
+            <<interface>>
+            +themeName() String
+            +createMonster(int depth) Monster
+            +createBoss(int depth) Monster
+            +createLoot(int depth) Item
+            +createRoomFlavor() String
+        }
+        class ThemeRegistry {
+            -List~ThemeKit~ kits
+            +ThemeRegistry(MonsterFactory factory)
+            +forDepth(int depth) ThemeKit
+            +size() int
+            +themeNames() List~String~
+        }
+        class TreasureRoomPopulator {
+            +TreasureRoomPopulator(ThemeKit theme)
+            +kind() String
+            #createEncounter(int depth) List~Monster~
+            #createChest(int depth) Chest
+        }
+        class WinterfellThemeKit {
+            -MonsterFactory factory
+            -String[] FLAVORS$
+            +WinterfellThemeKit(MonsterFactory factory)
+            +themeName() String
+            +createMonster(int depth) Monster
+            +createBoss(int depth) Monster
+            +createLoot(int depth) Item
+            +createRoomFlavor() String
+        }
+    }
+    namespace Template_Method {
+        class CaveGenerator {
+            #connectRooms(DungeonLevel level) void
+            -attachToSomeEarlierRoom(List~Room~ rooms, int r) void
+            #addShortcuts(DungeonLevel level) void
+            +shapeName() String
+        }
+        class CorridorGenerator {
+            #connectRooms(DungeonLevel level) void
+            +shapeName() String
+        }
+        class GeneratorRegistry {
+            -List~LevelGenerator~ shapes
+            +GeneratorRegistry()
+            +forDepth(int depth) LevelGenerator
+            +size() int
+            +shapeNames() List~String~
+        }
+        class LevelGenerator {
+            <<abstract>>
+            +generate(int depth, ThemeKit theme, int roomCount, boolean isFinalLevel) DungeonLevel
+            #connectRooms(DungeonLevel level) void
+            +shapeName() String
+            #addShortcuts(DungeonLevel level) void
+            #decorate(DungeonLevel level, ThemeKit theme) void
+            -createRooms(DungeonLevel level, int depth, int roomCount) void
+            -markEntrance(DungeonLevel level, ThemeKit theme) void
+            -populateRooms(DungeonLevel level, ThemeKit theme, int depth, boolean isFinalLevel) void
+            -enforceReachability(DungeonLevel level) void
+            #String[] DIRECTIONS$
+            #opposite(String direction) String$
+            #connect(Room a, String direction, Room b) void$
+            #tryConnect(Room a, String direction, Room b) boolean
+            -populatorFor(ThemeKit theme, boolean isFinalRoom) RoomPopulator
+        }
+        class RingGenerator {
+            #connectRooms(DungeonLevel level) void
+            +shapeName() String
+        }
+        class SpokeGenerator {
+            #connectRooms(DungeonLevel level) void
+            +shapeName() String
+        }
+    }
+    namespace Decorator {
+        class BasicWeapon {
+            #String name
+            #double weight
+            #int value
+            #int damage
+            +BasicWeapon(String name, double weight, int value, int damage)
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +getDamage() int
+            +lifesteal() int
+            +describe() String
+        }
+        class EnchantmentRegistry {
+            -Map~String / UnaryOperator~Weapon~~ SPELLS$
+            -EnchantmentRegistry()
+            +isKnown(String enchantment) boolean$
+            +known() List~String~$
+            +apply(String enchantment, Weapon weapon) Weapon$
+            -normalize(String enchantment) String$
+        }
+        class FlamingWeapon {
+            -int FIRE_BONUS$
+            +FlamingWeapon(Weapon wrapped)
+            #prefix() String
+            #valueBonus() int
+            +getDamage() int
+        }
+        class FrostWeapon {
+            -int FROST_BONUS$
+            +FrostWeapon(Weapon wrapped)
+            #prefix() String
+            #valueBonus() int
+            +getDamage() int
+        }
+        class KeenWeapon {
+            -double EDGE$
+            +KeenWeapon(Weapon wrapped)
+            #prefix() String
+            #valueBonus() int
+            +getDamage() int
+        }
+        class VampiricWeapon {
+            +VampiricWeapon(Weapon wrapped)
+            +lifesteal() int
+            #prefix() String
+            #valueBonus() int
+        }
+        class Weapon {
+            <<interface>>
+            +getDamage() int
+            +lifesteal() int
+            +peel() Weapon
+        }
+        class WeaponDecorator {
+            <<abstract>>
+            #Weapon wrapped
+            #WeaponDecorator(Weapon wrapped)
+            #prefix() String
+            #valueBonus() int
+            +getDamage() int
+            +lifesteal() int
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +peel() Weapon
+            +describe() String
+        }
+    }
+    namespace Composite {
+        class Chest {
+            -double TARE_WEIGHT$
+            -String name
+            -List~Item~ contents
+            +Chest(String name)
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +children() Iterator~Item~
+            +isContainer() boolean
+            +getContents() List~Item~
+            +add(Item item) void
+            +remove(Item item) boolean
+            +isEmpty() boolean
+            +totalValue() int
+            +directCount() int
+            +describe() String
+        }
+        class CompositeIterator {
+            -Deque~Iterator~Item~~ stack
+            -Iterator~Item~ lastUsed
+            -Iterator~Item~ descendInto
+            +CompositeIterator(Iterator~Item~ root)
+            +hasNext() boolean
+            +next() Item
+            +remove() void
+        }
+        class Item {
+            <<interface>>
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +children() Iterator~Item~
+            +isContainer() boolean
+            +describe() String
+        }
+        class Armor {
+            -String name
+            -double weight
+            -int value
+            -int defense
+            +Armor(String name, double weight, int value, int defense)
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +getDefense() int
+            +describe() String
+        }
+        class Hourglass {
+            -int charges
+            +Hourglass(int charges)
+            +hasCharges() boolean
+            +getCharges() int
+            +spendCharge() void
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +describe() String
+        }
+        class Key {
+            -String name
+            -String opens
+            +Key(String name, String opens)
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +opens() String
+            +describe() String
+        }
+        class Potion {
+            -String name
+            -double weight
+            -int value
+            -int healAmount
+            +Potion(String name, double weight, int value, int healAmount)
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +getHealAmount() int
+            +describe() String
+        }
+        class Treasure {
+            -String name
+            -double weight
+            -int value
+            +Treasure(String name, double weight, int value)
+            +getName() String
+            +getWeight() double
+            +getValue() int
+        }
+    }
+    namespace Proxy {
+        class LockedChest {
+            -Chest subject
+            -String lockId
+            -boolean locked
+            +LockedChest(Chest subject, String lockId)
+            +isLocked() boolean
+            +unlock(Key key) boolean
+            +getName() String
+            +getWeight() double
+            +getValue() int
+            +children() Iterator~Item~
+            +describe() String
+            +memento() Runnable
+        }
+    }
+    namespace Adapter {
+        class LegacyBestiary {
+            -List~Map~String / String~~ records
+            -int cursor
+            +LegacyBestiary(String resourceName)
+            +advance() boolean
+            +field(String column) String
+            +rewind() void
+            +recordCount() int
+        }
+        class LegacyBestiaryAdapter {
+            -int HP_PER_HIT_DIE$
+            -int HP_BASE$
+            -LegacyBestiary adaptee
+            -String name
+            -List~String~ notes
+            +LegacyBestiaryAdapter(LegacyBestiary adaptee, String name)
+            +definitions() List~MonsterDef~
+            -hitPointsFrom(String hitDice) int
+            -attackFrom(String expression) int
+            -experienceFor(int hp, int attack, String legacyId) int
+            -strategyFrom(String ai, String legacyId) String
+            -themeFrom(String zone, String legacyId) String
+            +sourceName() String
+            +translationNotes() List~String~
+            -parseInt(String s, int fallback) int$
+        }
+    }
+    namespace Facade {
+        class GameSession {
+            -Player player
+            -GameWorld world
+            -EventBus bus
+            -CommandParser parser
+            -CommandHistory history
+            -GameContext ctx
+            -List~String~ transcript
+            -List~String~ sourceReport
+            -GameSession(Player player, GameWorld world, EventBus bus, CommandParser parser, CommandHistory history, GameContext ctx)
+            +start(String playerName, GameEventListener... views) GameSession$
+            +runLine(String line) void
+            +buildWorldOnly(String playerName) GameWorld$
+            +isRunning() boolean
+            +prompt() String
+            +epilogue() String
+            -registerInto(MonsterFactory factory, MonsterSource source) String$
+            +transcript() List~String~
+            +sourceReport() List~String~
+            +getPlayer() Player
+            +getWorld() GameWorld
+            +getContext() GameContext
+            +getHistory() CommandHistory
+            +getBus() EventBus
+            +listenerCount() int
+        }
+        class Main {
+            +String VERSION$
+            -Main()
+            +banner() String$
+            +main(String[] args) void$
+        }
+        class Main_ConsolePrinter["Main.ConsolePrinter"] {
+            -CombatLog formatter
+            +onEvent(GameEvent event) void
+        }
+        class GameSession_TranscriptRecorder["GameSession.TranscriptRecorder"] {
+            -CombatLog formatter
+            +onEvent(GameEvent event) void
+        }
+    }
+    namespace Damage_Pipeline {
+        class DamagePipeline {
+            -List~DamageStep~ steps
+            +standard() DamagePipeline$
+            +then(DamageStep step) DamagePipeline
+            +resolve(Hit hit) int
+            +trace(Hit hit) int[]
+            +stepNames() List~String~
+            +size() int
+        }
+        class DamageStep {
+            <<interface>>
+            +apply(Hit hit, int amount) int
+            +name() String
+        }
+        class DefenseStep {
+            +apply(Hit hit, int amount) int
+        }
+        class Hit {
+            <<record>>
+            -Monster attacker
+            +attacker() Monster
+            -Player defender
+            +defender() Player
+            -Action.Type kind
+            +kind() Action.Type
+            +isRanged() boolean
+        }
+        class MinimumDamageStep {
+            +apply(Hit hit, int amount) int
+        }
+        class RangedPenaltyStep {
+            -double RANGED_FACTOR$
+            +apply(Hit hit, int amount) int
+        }
+        class StateMultiplierStep {
+            +apply(Hit hit, int amount) int
+        }
+    }
+    namespace Game_Core {
+        class Combat {
+            -EventBus bus
+            -DamagePipeline pipeline
+            +Combat(EventBus bus)
+            +Combat(EventBus bus, DamagePipeline pipeline)
+            +getPipeline() DamagePipeline
+            +monsterTurns(Player player, Room room) void
+            -monsterActs(Monster m, Player player, Room room) void
+            +playerStrikes(Player player, Monster target) void
+            +firstLivingIn(Room room) Monster
+            -hasLiving(Room room) boolean
+            -firstLiving(Room room) Monster
+            -livingMonsters(Room room) List~Monster~
+            +restAfterRoom(Player player) void$
+        }
+        class DungeonLevel {
+            -int depth
+            -String themeName
+            -List~Room~ rooms
+            +DungeonLevel(int depth, String themeName)
+            +getDepth() int
+            +getThemeName() String
+            +getRooms() List~Room~
+            +addRoom(Room r) void
+        }
+        class DungeonReport {
+            -DungeonReport()
+            +of(GameWorld world) String$
+            +countOrphans(DungeonLevel level) int$
+            +stairsReachable(DungeonLevel level) boolean$
+            -reachableWithin(DungeonLevel level) Set~Room~$
+        }
+        class Entity {
+            <<abstract>>
+            #String name
+            #int hp
+            #int maxHp
+            #int attackPower
+            #int defense
+            #Entity(String name, int maxHp, int attackPower, int defense)
+            +getName() String
+            +getHp() int
+            +getMaxHp() int
+            +getAttackPower() int
+            +getDefense() int
+            +isAlive() boolean
+            +setHp(int hp) void
+            +setMaxHp(int newMax) void
+            +takeDamage(int amount) void
+            +heal(int amount) void
+            +describe() String
+            +toString() String
+        }
+        class GameWorld {
+            -Player player
+            -MonsterFactory monsterFactory
+            -ThemeRegistry themes
+            -GeneratorRegistry generators
+            -List~DungeonLevel~ levels
+            +GameWorld(Player player)
+            +GameWorld(Player player, MonsterFactory monsterFactory)
+            -generate() void
+            -linkLevelsTogether() void
+            +startingRoom() Room
+            +levelContaining(Room room) DungeonLevel
+            +getPlayer() Player
+            +getLevels() List~DungeonLevel~
+            +getMonsterFactory() MonsterFactory
+            +getThemes() ThemeRegistry
+            +totalMonsters() int
+            +totalLoot() int
+        }
+        class Monster {
+            -String species
+            -int xpReward
+            -CombatStrategy strategy
+            -MonsterState stateName
+            +Monster(String species, int maxHp, int attackPower, int xpReward)
+            +getSpecies() String
+            +getXpReward() int
+            +getStrategy() CombatStrategy
+            +setStrategy(CombatStrategy strategy) void
+            +getState() MonsterState
+            +setState(MonsterState next) void
+            +restoreState(MonsterState previous) void
+            +hpFraction() double
+            +describe() String
+        }
+        class Player {
+            -int gold
+            -int xp
+            -List~Item~ inventory
+            +Player(String name)
+            -Weapon equippedWeapon
+            -Armor wornArmor
+            +getEquippedWeapon() Weapon
+            +equip(Weapon w) Weapon
+            +unequip() Weapon
+            +getAttackPower() int
+            +getWornArmor() Armor
+            +wear(Armor armor) Armor
+            +getDefense() int
+            +lifesteal() int
+            +getInventory() List~Item~
+            +addItem(Item i) void
+            +removeItem(Item i) boolean
+            +findItem(String query) Item
+            +setGold(int g) void
+            +setXp(int x) void
+            +getGold() int
+            +getXp() int
+            +addGold(int g) void
+            +addXp(int x) void
+            +carriedWeight() double
+            +canCarry(Item extra) boolean
+            +carryCapacity() double
+            +describe() String
+        }
+        class Room {
+            -String id
+            -String flavor
+            -List~Monster~ monsters
+            -List~Item~ floorItems
+            -Map~String / Room~ exits
+            +Room(String id)
+            +getId() String
+            +getFlavor() String
+            +setFlavor(String f) void
+            +getMonsters() List~Monster~
+            +addMonster(Monster m) void
+            +getFloorItems() List~Item~
+            +addItem(Item i) void
+            +getChests() List~Chest~
+            +contents() Iterator~Item~
+            +asContents() Iterable~Item~
+            +getExits() Map~String / Room~
+            +getExit(String direction) Room
+            +link(String direction, Room to) void
+            +firstLivingIn() Monster
+            +hasLivingMonsters() boolean
+        }
+        class Json {
+            -String s
+            -int i
+            -Json(String s)
+            +parseObject(String text) Map~String / Object~$
+            -ws() void
+            -value() Object
+            -object() Map~String / Object~
+            -array() List~Object~
+            -string() String
+            -number() Double
+        }
+    }
+    CombatStrategy <|.. AggressiveStrategy
+    CombatStrategy <|.. HealerStrategy
+    CombatStrategy <|.. RangedStrategy
+    CombatStrategy <|.. RedCoatStrategy
+    CombatStrategy <|.. SkittishStrategy
+    Command <|.. AbstractCommand
+    AbstractCommand <|-- AttackCommand
+    AbstractCommand <|-- DisenchantCommand
+    AbstractCommand <|-- DropCommand
+    AbstractCommand <|-- EnchantCommand
+    AbstractCommand <|-- EquipCommand
+    Command <|.. MacroCommand
+    AbstractCommand <|-- MoveCommand
+    Command <|.. NoCommand
+    Command <|.. SimpleCommand
+    AbstractCommand <|-- TakeCommand
+    AbstractCommand <|-- UnlockCommand
+    AbstractCommand <|-- UseItemCommand
+    Entity <|-- Monster
+    Entity <|-- Player
+    DamageStep <|.. DefenseStep
+    DamageStep <|.. MinimumDamageStep
+    DamageStep <|.. RangedPenaltyStep
+    DamageStep <|.. StateMultiplierStep
+    GameEventListener <|.. AchievementSystem
+    GameEventListener <|.. CombatLog
+    GameEventListener <|.. DamageMeter
+    GameEventListener <|.. DangerMeter
+    GameEventListener <|.. QuestTracker
+    RoomPopulator <|-- BossRoomPopulator
+    ThemeKit <|.. CryptThemeKit
+    ThemeKit <|.. ForgeThemeKit
+    ThemeKit <|.. FrostThemeKit
+    RoomPopulator <|-- StandardRoomPopulator
+    RoomPopulator <|-- TreasureRoomPopulator
+    ThemeKit <|.. WinterfellThemeKit
+    LevelGenerator <|-- CaveGenerator
+    LevelGenerator <|-- CorridorGenerator
+    LevelGenerator <|-- RingGenerator
+    LevelGenerator <|-- SpokeGenerator
+    Item <|.. Armor
+    Weapon <|.. BasicWeapon
+    Item <|.. Chest
+    WeaponDecorator <|-- FlamingWeapon
+    WeaponDecorator <|-- FrostWeapon
+    Item <|.. Hourglass
+    WeaponDecorator <|-- KeenWeapon
+    Item <|.. Key
+    Item <|.. LockedChest
+    Item <|.. Potion
+    Item <|.. Treasure
+    WeaponDecorator <|-- VampiricWeapon
+    Item <|-- Weapon
+    Weapon <|.. WeaponDecorator
+    MonsterSource <|.. LegacyBestiaryAdapter
+    GameState <|.. CombatState
+    MonsterState <|.. DeadState
+    MonsterState <|.. EnragedState
+    GameState <|.. ExploringState
+    MonsterState <|.. FleeingState
+    GameState <|.. GameOverState
+    MonsterState <|.. HuntingState
+    MonsterState <|.. IdleState
+    GameState <|.. InventoryState
+    Action --> Action_Type : type
+    SimpleCommand --> SimpleCommand_Body : body
+    Main ..> Main_ConsolePrinter : registers
+    GameSession ..> GameSession_TranscriptRecorder : registers
+    GameEventListener <|.. Main_ConsolePrinter
+    GameEventListener <|.. GameSession_TranscriptRecorder
+    Monster --> CombatStrategy : strategy
+    CombatStrategy ..> Action : decides
+    CommandParser ..> CommandFactory : creates through
+    CommandHistory o-- Command : history
+    MacroCommand o-- Command : commands
+    AbstractCommand --> TurnSnapshot : undo snapshot
+    GameContext --> GameState : current state
+    Monster --> MonsterState : current state
+    EventBus o-- GameEventListener : subscribers
+    EventBus ..> GameEvent : publishes
+    GameEvent --> EventType : type
+    QuestTracker o-- Quest : tracks
+    ThemeRegistry o-- ThemeKit : themes
+    RoomPopulator --> ThemeKit : theme
+    MonsterFactory ..> Monster : creates
+    MonsterFactory ..> MonsterDef : reads
+    GeneratorRegistry o-- LevelGenerator : generators
+    LevelGenerator ..> DungeonLevel : generates
+    LevelGenerator ..> RoomPopulator : populates through
+    WeaponDecorator o-- Weapon : wraps
+    EnchantmentRegistry ..> WeaponDecorator : creates enchantments
+    Player --> Weapon : equipped weapon
+    Chest o-- Item : contents
+    CompositeIterator ..> Item : traverses
+    LockedChest --> Chest : guards
+    LockedChest ..> Key : unlocks with
+    UnlockCommand ..> LockedChest : unlocks
+    LegacyBestiaryAdapter --> LegacyBestiary : adapts
+    GameSession --> GameWorld : manages
+    GameSession --> GameContext : manages
+    GameSession --> CommandParser : parses through
+    GameSession --> EventBus : uses
+    Main ..> GameSession : starts
+    Combat --> DamagePipeline : calculates damage through
+    DamagePipeline o-- DamageStep : steps
+    DamageStep ..> Hit : processes
+    DefenseStep ..> Player : reads defense
+    GameWorld *-- DungeonLevel : levels
+    DungeonLevel *-- Room : rooms
+    Room o-- Item : floor items
+    Room o-- Monster : occupants
+    Player o-- Item : inventory
