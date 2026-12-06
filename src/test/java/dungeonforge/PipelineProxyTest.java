@@ -17,9 +17,7 @@ import dungeonforge.damage.StateMultiplierStep;
 import dungeonforge.events.EventBus;
 import dungeonforge.events.EventType;
 import dungeonforge.events.GameEvent;
-import dungeonforge.items.Armor;
-import dungeonforge.items.BasicWeapon;
-import dungeonforge.items.Potion;
+import dungeonforge.items.*;
 import dungeonforge.session.GameSession;
 import dungeonforge.states.EnragedState;
 import dungeonforge.states.FleeingState;
@@ -282,5 +280,217 @@ public class PipelineProxyTest {
         assertEquals(0, countOf(combat, "Armor"));
         assertEquals(1, countOf(source("damage/DamagePipeline.java"), "new DefenseStep()"),
                 "one line registers the rule, in the one place that lists the rules");
+    }
+
+    // ===================== US-11.3 : the lock on the hoard =====================
+
+    private static Chest hoard() {
+        Chest chest = new Chest("Test Hoard");
+        chest.add(new Treasure("Test Gem", 0.2, 90));
+        chest.add(new Treasure("Test Crown", 1.0, 300));
+        return chest;
+    }
+
+    private static List<Item> drain(java.util.Iterator<Item> iterator) {
+        List<Item> items = new ArrayList<>();
+        while (iterator.hasNext()) items.add(iterator.next());
+        return items;
+    }
+
+    private static GameSession sessionWithLockedHoard(LockedChest locked) {
+        GameSession session = GameSession.start("Tester");
+        Room room = session.getContext().getCurrentRoom();
+        room.getMonsters().clear();
+        room.getFloorItems().clear();
+        room.addItem(locked);
+        session.getContext().syncState();
+        return session;
+    }
+
+    private static boolean carries(GameSession session, String name) {
+        return session.getPlayer().findItem(name) != null;
+    }
+
+    @Test
+    void aLockedChestAnswersLikeAnItemAndShowsNothingInside() {
+        Chest real = hoard();
+        LockedChest locked = new LockedChest(real, "k1");
+
+        assertTrue(locked.isLocked());
+        assertEquals(real.getName(), locked.getName());
+        assertEquals(real.getWeight(), locked.getWeight(), 1e-9, "a lock does not make a chest lighter");
+        assertFalse(locked.children().hasNext());
+        assertFalse(locked.isContainer());
+        assertEquals(0, locked.getValue(), "you cannot appraise what you cannot see");
+    }
+
+    @Test
+    void onlyTheKeyThatFitsOpensIt() {
+        Chest real = hoard();
+        LockedChest locked = new LockedChest(real, "k1");
+
+        assertFalse(locked.unlock(new Key("Wrong Key", "k2")));
+        assertFalse(locked.unlock(null));
+        assertTrue(locked.isLocked());
+
+        assertTrue(locked.unlock(new Key("Right Key", "k1")));
+        assertFalse(locked.isLocked());
+        assertEquals(drain(real.children()), drain(locked.children()));
+        assertEquals(real.getValue(), locked.getValue());
+        assertTrue(locked.isContainer());
+    }
+
+    @Test
+    void theRoomWalkCannotSeePastTheLockAndWasNotChangedToAchieveThat() throws Exception {
+        Room room = new Room("T");
+        LockedChest locked = new LockedChest(hoard(), "k1");
+        room.addItem(locked);
+
+        assertEquals(List.of(locked), drain(room.contents()));
+
+        locked.unlock(new Key("Right Key", "k1"));
+        assertEquals(3, drain(room.contents()).size(), "the chest and the two things in it");
+        assertEquals(0, countOf(source("core/CompositeIterator.java"), "LockedChest"));
+        assertEquals(0, countOf(source("commands/TakeCommand.java"), "LockedChest"));
+    }
+
+    @Test
+    void takeCannotReachInsideUntilTheChestIsUnlocked() {
+        GameSession session = sessionWithLockedHoard(new LockedChest(hoard(), "k1"));
+
+        session.runLine("take test gem");
+        assertFalse(carries(session, "Test Gem"));
+
+        session.getPlayer().addItem(new Key("Right Key", "k1"));
+        session.runLine("unlock");
+        session.runLine("take test gem");
+
+        assertTrue(carries(session, "Test Gem"));
+    }
+
+    @Test
+    void unlockNeedsAKeyThatFits() {
+        LockedChest locked = new LockedChest(hoard(), "k1");
+        GameSession session = sessionWithLockedHoard(locked);
+
+        session.runLine("unlock");
+        assertTrue(locked.isLocked(), "no key at all");
+
+        session.getPlayer().addItem(new Key("Wrong Key", "k2"));
+        session.runLine("unlock test hoard");
+
+        assertTrue(locked.isLocked(), "a key, but not this lock's");
+    }
+
+    @Test
+    void undoRelocksTheChestAndPutsBackWhatWasTakenFromIt() {
+        LockedChest locked = new LockedChest(hoard(), "k1");
+        GameSession session = sessionWithLockedHoard(locked);
+        session.getPlayer().addItem(new Key("Right Key", "k1"));
+
+        session.runLine("unlock");
+        session.runLine("take test gem");
+        assertEquals(1, drain(locked.children()).size());
+
+        session.runLine("undo");
+        assertFalse(carries(session, "Test Gem"));
+        assertEquals(2, drain(locked.children()).size(),
+                "undoing the take refills the chest behind the proxy");
+
+        session.runLine("undo");
+        assertTrue(locked.isLocked(), "undoing the unlock shuts it again");
+    }
+
+    @Test
+    void lookListsTheContentsOnlyOnceTheChestIsOpen() {
+        GameSession session = sessionWithLockedHoard(new LockedChest(hoard(), "k1"));
+
+        int mark = session.transcript().size();
+        session.runLine("look");
+        assertFalse(String.join("\n", session.transcript().subList(mark, session.transcript().size()))
+                .contains("Test Crown"));
+
+        session.getPlayer().addItem(new Key("Right Key", "k1"));
+        session.runLine("unlock");
+
+        mark = session.transcript().size();
+        session.runLine("look");
+        assertTrue(String.join("\n", session.transcript().subList(mark, session.transcript().size()))
+                .contains("Test Crown"));
+    }
+
+    @Test
+    void theProxyNeverHandsOutTheRealChest() {
+        for (java.lang.reflect.Method method : LockedChest.class.getDeclaredMethods()) {
+            if (!java.lang.reflect.Modifier.isPublic(method.getModifiers())) continue;
+            assertNotEquals(Chest.class, method.getReturnType(),
+                    method.getName() + " would be a hole in the lock");
+            assertFalse(java.util.Collection.class.isAssignableFrom(method.getReturnType()),
+                    method.getName() + " hands out the contents as a list");
+        }
+
+        for (java.lang.reflect.Field field : LockedChest.class.getDeclaredFields()) {
+            assertTrue(java.lang.reflect.Modifier.isPrivate(field.getModifiers()), field.getName());
+        }
+    }
+
+    @Test
+    void everyDungeonLocksItsHoardAndLeavesTheKeyAtTheEntranceOfTheSameLevel() {
+        for (long seed : new long[] {1L, 7L, 42L, 20260818L}) {
+            RandomSource.getInstance().reseed(seed);
+            GameSession session = GameSession.start("Tester");
+
+            List<dungeonforge.core.DungeonLevel> levels = session.getWorld().getLevels();
+            List<Room> rooms = levels.get(levels.size() - 1).getRooms();
+
+            LockedChest locked = null;
+            for (Room room : rooms) {
+                for (Item item : room.getFloorItems()) {
+                    if (item instanceof LockedChest chest) {
+                        locked = chest;
+                    }
+                }
+            }
+            assertNotNull(locked, "seed " + seed + ": the last level has a locked hoard");
+            assertTrue(locked.isLocked());
+
+            Key key = null;
+            for (Item item : rooms.get(0).getFloorItems()) {
+                if (item instanceof Key foundKey) {
+                    key = foundKey;
+                }
+            }
+            assertNotNull(key, "seed " + seed + ": the key lies in the first room");
+            assertTrue(locked.unlock(key), "the entrance key opens the hoard");
+
+            for (int depth = 0; depth < levels.size() - 1; depth++) {
+                for (Room room : levels.get(depth).getRooms()) {
+                    for (Item item : room.getFloorItems()) {
+                        assertFalse(item instanceof LockedChest);
+                        assertFalse(item instanceof Key);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void exactlyThreeFilesOutsideTheProxyKnowItExists() throws Exception {
+        List<String> filesThatKnow = new ArrayList<>();
+
+        try (java.util.stream.Stream<java.nio.file.Path> files =
+                     java.nio.file.Files.walk(java.nio.file.Path.of("src/main/java/dungeonforge"))) {
+            for (java.nio.file.Path file : (Iterable<java.nio.file.Path>) files::iterator) {
+                String name = file.getFileName().toString();
+                if (!name.endsWith(".java") || name.equals("LockedChest.java")) {
+                    continue;
+                }
+                if (codeOnly(java.nio.file.Files.readString(file)).contains("LockedChest")) {
+                    filesThatKnow.add(name);
+                }
+            }
+        }
+        java.util.Collections.sort(filesThatKnow);
+        assertEquals(List.of("BossRoomPopulator.java", "TurnSnapshot.java", "UnlockCommand.java"), filesThatKnow);
     }
 }

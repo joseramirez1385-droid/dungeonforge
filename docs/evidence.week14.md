@@ -290,36 +290,51 @@ bash scripts/verify_wk14.sh | tail -1
 
 **7.1** Write the three diff counts and the list of files.
 
-> ✍️ _your answer_
+> 0, 0, 0, BossRoomPopulator.java, TurnSnapshot.java, UnlockCommand.java
 
 **7.2** `take` cannot reach inside a locked hoard and `TakeCommand.java` did not change. Explain
 how, naming the one method that makes it true.
 
-> ✍️ _your answer_
+```
+TakeCommand walks through room.contents() using CompositeIterator. The method that makes the lock work is 
+LockedChest.children(). While locked, it returns an empty iterator, so there are no items inside for take to reach.
+```
 
 **7.3** Paste the `worldcount` line. Loot went from 35 to ___ and monsters from 26 to ___.
 Account for the loot change item by item, and say what the monster number proves.
 
-> ✍️ _your answer_
+> loot 34  monsters 26  boss-room getChests 0 he visible loot count went from 35 to 34. The locked hoard hides two items
+> from the room iterator, and Tyrant's Key adds one item, so the net change is −1. The monster count stayed at 26, which 
+> shows the encounter count stayed the same for this seed. Placing the key uses no random draw.
 
 **7.4** `boss-room getChests` went from 1 to 0, and the hoard is still on the floor. Was your
 6.3 prediction right? Is this a bug today?
 
-> ✍️ _your answer_
+> Yes, my prediction was right. getChests() checks for instanceof Chest, so it leaves the proxy out even though the 
+> hoard is still on the floor. look handles the proxy through the Item interface, so the player can still see and use it.
+> A future caller expecting getChests() to return every container would miss the hoard.
 
 **7.5** Paste the `WALK | grep` output. Which line shows protection and which shows the proxy
 getting out of the way?
 
-> ✍️ _your answer_
+```
+141:  You take Tyrant's Key. 
+194:  On the floor: Tyrant's Hoard (locked, 11.5kg)
+197:  The Tyrant's Key turns. The Tyrant's Hoard opens.
+201:  On the floor: Tyrant's Hoard (11.5kg, 400g, 2 items)
+```
 
 **7.6** The "locked" line says `11.5kg`. An empty chest weighs 5.0kg. What did the proxy just tell a
 player who has not found the key, and is that a defect?
 
-> ✍️ _your answer_
+> The line showing `Tyrant's Hoard (locked, 11.5kg)` shows protection. It gives the weight while withholding the value
+> and item count. After the key turns, the line showing `Tyrant's Hoard (11.5kg, 400g, 2 items)` shows the proxy 
+> delegating to the real chest's description.
 
 **7.7** File count and harness line.
 
-> ✍️ _your answer_
+> 105 production Java files. The verification harness passed 48 / 49 checks. The corrected walkthrough opened the hoard.
+> Maven ran 204 tests with 0 failures, and the remaining harness check expected 214 tests.
 
 ---
 
@@ -328,22 +343,27 @@ player who has not found the key, and is that a defect?
 **8.1 Pipeline.** One thing it bought, with a number from §5. One thing it cost, with a number
 from §4.
 
-> ✍️ _your answer_
+> The pipeline made it possible to add defense with 1 new class and 1 registration line, with 0 changes to `Combat.java`
+> (§5.5). The upfront cost was 6 new Java files in Part A, even though the before and after walkthroughs had 0 differences (§4.1).
 
+ 
 **8.2 Proxy.** One thing it bought, with a number from §7. One thing it cost, with a number
 from §7.
 
-> ✍️ _your answer_
+> The proxy hid 2 loot items while the hoard was locked, with 0 changes to `TakeCommand` or `CompositeIterator` 
+(§7.1, §7.3). The trade-off was that `getChests()` went from 1 to 0 in the boss room even though the hoard was still on 
+> the floor (§7.4). Code that relies on `getChests()` to find every chest will miss the proxy.
 
 **8.3** Hours per story, actual:
 
 | Story | Points | Hours |
-|---|---|---|
-| US-10.4 | 1 | |
-| US-11.1 | 3 | |
-| US-11.2 | 3 | |
-| US-11.3 | 3 | |
+|---|---|-------|
+| US-10.4 | 1 | 1     |
+| US-11.1 | 3 | 3     |
+| US-11.2 | 3 | 4     |
+| US-11.3 | 3 | 5     |
 
 **8.4 Retro line.** One sentence: what will you do differently in Sprint 12?
 
-> ✍️ _your answer_
+> In Sprint 12, I’ll run the starter walkthrough and verification script before changing any code so I can catch setup
+> differences early and save a baseline for comparison.

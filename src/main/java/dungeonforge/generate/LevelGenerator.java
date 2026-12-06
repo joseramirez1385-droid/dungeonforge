@@ -8,6 +8,7 @@ import dungeonforge.factory.RoomPopulator;
 import dungeonforge.factory.StandardRoomPopulator;
 import dungeonforge.factory.ThemeKit;
 import dungeonforge.factory.TreasureRoomPopulator;
+import dungeonforge.items.Key;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -52,6 +53,9 @@ public abstract class LevelGenerator {
         for (int r = 1; r < rooms.size(); r++) {
             boolean isBossRoom = isFinalLevel && (r == rooms.size() - 1);
             populatorFor(theme, isBossRoom).populate(rooms.get(r), depth);
+        }
+        if (isFinalLevel && rooms.size() > 1) {
+            rooms.get(0).addItem(new Key("Tyrant's Key", BossRoomPopulator.HOARD_LOCK));
         }
     }
 
